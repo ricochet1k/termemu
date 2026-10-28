@@ -42,9 +42,11 @@ Keep this file up-to-date. If you have to search for something, add it to the Re
 - `oracles/ghostty` is the libghostty-vt comparison module (see "Oracles and
   capability claims"). It has its own `go.mod`, its own README, and builds
   without external libraries unless you pass `-tags libghostty`.
-- Reference docs live under `docs/`: `keyboard-protocol.rst` (kitty keyboard
-  protocol notes) and `ghostty-vt-gaps.md` (sequence-by-sequence emulation
-  comparison against Ghostty, with a prioritized gap list).
+- Reference docs live under `docs/`: `semantics.md` (scrollback, lifecycle,
+  handoff, snapshots, serialization, palette, differential testing),
+  `keyboard-protocol.rst` (kitty keyboard protocol notes) and
+  `ghostty-vt-gaps.md` (sequence-by-sequence emulation comparison against
+  Ghostty, with a prioritized gap list).
 - Helper scripts live under `scripts/`; `scripts/bench.sh` runs benchmarks
   (optionally with CPU/heap profiles via `PROFILE=1`). Generated test
   artifacts (`scripts/tmux_integration_test`,
@@ -273,7 +275,13 @@ Run `go test -race ./...` to detect races before merging.
   should use a text library rather than extending it.
 
 ## Documentation updates
-- Update `README.md` only when public usage changes.
+- `README.md` is the pitch: what it is, why, install, two quickstart snippets,
+  a high-level coverage table, and links. Do not grow it back into a spec.
+- Behavioral detail (semantics, edge cases, "why it works this way") goes to
+  `docs/semantics.md`. Add a README bullet only when it is a headline feature.
+- The README coverage table is maintained by hand, one row per feature
+  family. Update it when a family is added or dropped; keep it high level and
+  link out rather than listing individual escape sequences.
 - Avoid adding new docs unless requested by the user.
 - Keep `docs/ghostty-vt-gaps.md` honest: when adding or removing escape
   sequences, modes, or OSC handlers, update the matching row and the commit
