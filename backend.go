@@ -51,6 +51,12 @@ type PTYBackend struct {
 	// list to override the defaults and add your own variables. Injected
 	// values replace existing entries with the same key in cmd.Env.
 	AutoEnv []string
+
+	// resumeToken is the OSC 7577 program-resume token, generated lazily on
+	// first use and injected into every attached command as OSC7577_TOKEN.
+	// It lives for the backend's lifetime so all programs on this pty can
+	// report against it.
+	resumeToken string
 }
 
 // defaultAutoEnv is applied by Attach when PTYBackend.AutoEnv is nil.
@@ -300,6 +306,16 @@ func (p *PTYBackend) Attach(c *exec.Cmd) error {
 	for _, kv := range autoEnv {
 		c.Env = setEnv(c.Env, kv)
 	}
+	// The resume token is not overridable through AutoEnv: it is the secret
+	// that authenticates OSC 7577 reports for this pty. An empty token means
+	// generation failed, in which case reports are unsupported rather than
+	// authenticated with an empty secret.
+	p.mu.Lock()
+	resumeToken := p.resumeTokenLocked()
+	p.mu.Unlock()
+	if resumeToken != "" {
+		c.Env = setEnv(c.Env, resumeTokenEnv+"="+resumeToken)
+	}
 
 	c.Stdin = slave
 	c.Stdout = slave
@@ -316,6 +332,31 @@ func (p *PTYBackend) Attach(c *exec.Cmd) error {
 	// A previous child may have exited, leaving Read waiting for reuse.
 	p.signalReuse()
 	return nil
+}
+
+// ResumeToken returns the OSC 7577 program-resume token for this pty,
+// generating it on first use. Attach injects it into the child environment as
+// OSC7577_TOKEN. It is safe to call from any goroutine.
+func (p *PTYBackend) ResumeToken() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.resumeTokenLocked()
+}
+
+func (p *PTYBackend) resumeTokenLocked() string {
+	if p.resumeToken == "" {
+		p.resumeToken = newResumeToken()
+	}
+	return p.resumeToken
+}
+
+// SetResumeToken installs an existing OSC 7577 token, so a terminal restored
+// from a handoff keeps verifying reports with the token the running programs
+// received.
+func (p *PTYBackend) SetResumeToken(token string) {
+	p.mu.Lock()
+	p.resumeToken = token
+	p.mu.Unlock()
 }
 
 // PID returns the process ID of the most recently attached command, or 0 if
@@ -472,6 +513,9 @@ func (p *PTYBackend) SetSize(w, h int) error {
 type NoPTYBackend struct {
 	r io.Reader
 	w io.Writer
+
+	mu          sync.Mutex
+	resumeToken string
 }
 
 // NewNoPTYBackend returns a backend using the provided reader and writer.
@@ -495,6 +539,27 @@ func (b *NoPTYBackend) Write(p []byte) (int, error) {
 
 func (b *NoPTYBackend) SetSize(w, h int) error {
 	return nil
+}
+
+// ResumeToken returns an OSC 7577 token for this backend, generating one on
+// first use. NoPTYBackend does not launch processes, so unlike PTYBackend it
+// cannot inject the token into a child environment; a host that starts its own
+// process should pass OSC7577_TOKEN explicitly. Tests use SetResumeToken to
+// install a known value.
+func (b *NoPTYBackend) ResumeToken() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.resumeToken == "" {
+		b.resumeToken = newResumeToken()
+	}
+	return b.resumeToken
+}
+
+// SetResumeToken installs an existing OSC 7577 token.
+func (b *NoPTYBackend) SetResumeToken(token string) {
+	b.mu.Lock()
+	b.resumeToken = token
+	b.mu.Unlock()
 }
 
 // SetReadDeadline forwards to the underlying reader when it supports
@@ -566,6 +631,21 @@ func (t *TeeBackend) Write(p []byte) (int, error) {
 
 func (t *TeeBackend) SetSize(w, h int) error {
 	return t.backend.SetSize(w, h)
+}
+
+// ResumeToken forwards to the wrapped backend when it supports OSC 7577.
+func (t *TeeBackend) ResumeToken() string {
+	if p, ok := t.backend.(interface{ ResumeToken() string }); ok {
+		return p.ResumeToken()
+	}
+	return ""
+}
+
+// SetResumeToken forwards to the wrapped backend when it supports OSC 7577.
+func (t *TeeBackend) SetResumeToken(token string) {
+	if p, ok := t.backend.(interface{ SetResumeToken(string) }); ok {
+		p.SetResumeToken(token)
+	}
 }
 
 // SetReadDeadline forwards to the wrapped backend when it supports deadlines.

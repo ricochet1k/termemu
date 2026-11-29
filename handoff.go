@@ -42,6 +42,14 @@ type Handoff struct {
 	Reader     ReaderState
 	Size       Pos
 	TextMode   TextReadMode
+	// ResumeToken is the OSC 7577 token the running programs received. It
+	// is carried so the receiving process verifies reports with the same
+	// token instead of minting a new one mid-session.
+	ResumeToken string
+	// ResumeLastTime is the last accepted OSC 7577 report time per owning
+	// pid, carried so the replay check survives the handoff. It is not part
+	// of Snapshot. Records themselves belong to the host application.
+	ResumeLastTime map[int]int64
 }
 
 // Pause stops the read loop and captures everything needed to resume the
@@ -153,14 +161,17 @@ func (t *terminal) captureHandoff(reader ReaderState) (Handoff, error) {
 	size := t.screen().Size()
 	sb := t.scrollback.scrollbackSnapshotLocked()
 	mode := t.textReadMode
+	lastTime := cloneResumeLastTime(t.resumeLastTime)
 	t.Unlock()
 
 	return Handoff{
-		Snapshot:   snap,
-		Scrollback: sb,
-		Reader:     reader,
-		Size:       size,
-		TextMode:   mode,
+		Snapshot:       snap,
+		Scrollback:     sb,
+		Reader:         reader,
+		Size:           size,
+		TextMode:       mode,
+		ResumeToken:    t.backendResumeToken(),
+		ResumeLastTime: lastTime,
 	}, nil
 }
 
@@ -298,6 +309,12 @@ func NewFromHandoff(f Frontend, backend Backend, h Handoff, opts ...TerminalOpti
 	for _, opt := range opts {
 		opt(t)
 	}
+	if h.ResumeToken != "" {
+		if setter, ok := backend.(interface{ SetResumeToken(string) }); ok {
+			setter.SetResumeToken(h.ResumeToken)
+		}
+	}
+	t.resumeLastTime = cloneResumeLastTime(h.ResumeLastTime)
 
 	// The receiving process may have a different window size. Resize the
 	// screen and pty to Handoff.Size, then restore the captured content into

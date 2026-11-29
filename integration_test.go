@@ -312,3 +312,32 @@ func TestIntegration_TTYFrontendBatched(t *testing.T) {
 	}
 	waitDone(t, tt, 5*time.Second)
 }
+
+// TestIntegration_AttachResumeToken verifies the OSC 7577 token is injected
+// into an attached command and stays stable for the backend.
+func TestIntegration_AttachResumeToken(t *testing.T) {
+	backend := &PTYBackend{}
+	defer func() { _ = backend.Close() }()
+
+	cmd := exec.Command("true")
+	if err := backend.Attach(cmd); err != nil {
+		t.Fatalf("attach failed: %v", err)
+	}
+	token := backend.ResumeToken()
+	if len(token) < 22 || len(token) > 64 {
+		t.Fatalf("token length = %d, want 22..64", len(token))
+	}
+	want := "OSC7577_TOKEN=" + token
+	found := false
+	for _, kv := range cmd.Env {
+		if kv == want {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("missing %q in child env: %v", want, cmd.Env)
+	}
+	if !strings.Contains(strings.Join(cmd.Env, "\n"), "TERM=xterm-256color") {
+		t.Fatalf("resume token injection displaced the default AutoEnv: %v", cmd.Env)
+	}
+}

@@ -120,6 +120,7 @@ See [`examples/simple`](examples/simple) for a complete program.
 | Mouse reporting (X10, UTF-8, SGR, SGR-pixels, urxvt) | ✅ |
 | Kitty keyboard protocol, cursor key modes, modifier encoding | ✅ |
 | OSC 8 links, 52 clipboard, 6/7 cwd, 9/777 notifications, 133 prompt marks | ✅ |
+| OSC 7577 program-resume reports (verify + callback; records/execution are the host's) | ✅ |
 | Synchronized output, `DECRQM`, `DECREQTPARM`, `DECSCUSR`, resize and title | ✅ |
 | Snapshots, JSON/gob serialization, process handoff | ✅ |
 | Sixel, kitty graphics protocol, inline images | ➖ not planned |

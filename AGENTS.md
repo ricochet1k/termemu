@@ -13,7 +13,9 @@ Keep this file up-to-date. If you have to search for something, add it to the Re
   because DA1 has no truecolor parameter; the emulator itself renders SGR
   38;2/48;2 RGB. `PTYBackend.AutoEnv` overrides the injected list (empty
   non-nil slice disables it); injected keys replace same-key entries in
-  `cmd.Env`.
+  `cmd.Env`. `Attach` also injects `OSC7577_TOKEN` (the per-pty Program
+  Resume token from `ResumeToken`), which `AutoEnv` cannot suppress.
+  `Handoff` carries the token and the per-pid last-accepted report time.
 
 ## Repository layout
 - Core library code lives at repo root (package `termemu`). This flat
@@ -58,7 +60,8 @@ Keep this file up-to-date. If you have to search for something, add it to the Re
 - `terminal.go` (coordinator + scrollback wiring), `handoff.go` (Pause/
   Resume/NewFromHandoff and reader state), `screen.go` (the only screen
   implementation), `scrollback.go` (scrollback ring buffer + reflow),
-  `escapes.go` (ANSI parser), `grapheme_reader.go` (grapheme tokenizer),
+  `escapes.go` (ANSI parser), `osc7577.go` (OSC 7577 program-resume token,
+  verification, and `ProgramResumeSink`), `grapheme_reader.go` (grapheme tokenizer),
   `charset.go` (G0-G3 designations, GL selection, DEC Special Graphics),
   `style.go` (colors/modes), `keys.go` (input encoding), `tty_frontend.go`
   (ANSI renderer frontend).

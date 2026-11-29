@@ -1951,6 +1951,9 @@ func (t *terminal) handleCmdOSC(r escapeReader) bool {
 	case 777: // OSC 777: desktop notification "notify;title;body"
 		t.handleOSC777(param2)
 
+	case 7577: // Program Resume Protocol reports
+		t.handleOSC7577(param2)
+
 	case 7501:
 		// Program Status Protocol feature detection.
 		// https://www.superlogical.com/rex/docs/build/program-status

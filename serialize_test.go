@@ -337,9 +337,11 @@ func TestHandoffSerialization(t *testing.T) {
 			Base: 1,
 			Next: 2,
 		},
-		Reader:   reader,
-		Size:     Pos{X: 3, Y: 1},
-		TextMode: TextReadModeGrapheme,
+		Reader:         reader,
+		Size:           Pos{X: 3, Y: 1},
+		TextMode:       TextReadModeGrapheme,
+		ResumeToken:    "token-value-123456789",
+		ResumeLastTime: map[int]int64{7: 1795543200},
 	}
 	if got := jsonRoundTrip(t, h); !reflect.DeepEqual(got, h) {
 		t.Fatalf("Handoff JSON mismatch: got %#v want %#v", got, h)

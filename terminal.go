@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 type Terminal interface {
@@ -341,6 +342,15 @@ type terminal struct {
 	// (CSI 22;Pt / 23;Pt). It is transient UI state and is deliberately not
 	// part of Snapshot/Restore, so a process handoff drops the stack.
 	titleStack []titleStackEntry
+
+	// resumeLastTime is the last accepted OSC 7577 report time per owning
+	// pid, used to ignore a replayed earlier report. Resume records
+	// themselves belong to the host application; this is only the ordering
+	// check the protocol requires.
+	resumeLastTime map[int]int64
+
+	// resumeNow overrides the clock in tests. Production leaves it nil.
+	resumeNow func() time.Time
 
 	scrollRows    []scrollRow
 	scrollArena   []scrollArenaBlock

@@ -127,6 +127,8 @@ term.View(func(v termemu.LockedView) {
 `Terminal.Pause(ctx)` parks the read loop and returns a `Handoff` containing
 screen and scrollback snapshots, the terminal size, and the reader/parser
 state (bytes already read but not applied, plus any partial escape command).
+It also carries the OSC 7577 resume token and the per-pid last-accepted report
+time, so a handed-off terminal keeps accepting the running programs' reports.
 `Terminal.Resume()` continues a same-process paused loop.
 
 To move a terminal to another process, the old process pauses, sends the
@@ -282,6 +284,16 @@ are the packed internal representation (not palette indexes), not `{}`.
   `CursorColor`. Palette state is part of `Snapshot`.
 - **Shell integration:** `OSC 133` marks go to the optional
   `ShellIntegration`; `OSC 9`/`777` notifications go to `NotificationSink`.
+- **Program resume:** `OSC 7577` reports are strictly parsed, the `mac` is
+  checked against the backend's `OSC7577_TOKEN`, and the `time` window and
+  per-pid ordering rules are enforced. Verified reports reach an optional
+  `ProgramResumeSink` (`ProgramResume(v LockedView, ProgramResumeReport)`),
+  including rejected reports so the host can drop that owner's records.
+  Reports with a bad `mac` or `time` are ignored and never reach the sink.
+  termemu does not store, persist, or execute resume records: those are the
+  host application's trust decisions. `PTYBackend.Attach` injects the token
+  into every child as `OSC7577_TOKEN`, and `Handoff` carries it across a
+  process handoff. `NoPTYBackend` mints a token but cannot inject it.
 
 ## Differential testing against tmux
 
